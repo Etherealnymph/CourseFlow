@@ -40,7 +40,7 @@ public class AlarmScreen implements MainActivity.Screen {
 
         LinearLayout top = Ui.row(a);
         LinearLayout titles = Ui.column(a);
-        titles.addView(Ui.eyebrow(a, "ALARM · 闹钟", p));
+        titles.addView(Ui.eyebrow(a, "闹钟", p));
         int active = 0;
         for (Store.Alarm alarm : store.data.alarms) if (alarm.enabled) active++;
         TextView meta = Ui.text(a, active + " 个已开启 · 到点提醒", 10.5f, p.sub, false);

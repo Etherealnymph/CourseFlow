@@ -8,3 +8,8 @@ dist/
 keystore/
 _test/out/
 courseflow-test-files/
+*.p12
+*.jks
+*.keystore
+*.dpapi
+*.idsig

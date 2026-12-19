@@ -71,7 +71,7 @@ public class NotesScreen implements MainActivity.Screen {
         header.setPadding(Ui.dp(a, 20), Ui.dp(a, 8), Ui.dp(a, 20), 0);
         LinearLayout top = Ui.row(a);
         LinearLayout titles = Ui.column(a);
-        titles.addView(Ui.eyebrow(a, privateTab ? "NOTES · 私密" : "NOTES · 笔记", p));
+        titles.addView(Ui.eyebrow(a, privateTab ? "私密" : "笔记", p));
         String sub = privateTab
                 ? (store.data.vault == null ? "尚未设置密码"
                 : (unlocked ? "已解锁 · 离开页面会自动锁定" : "已加密 · 需要密码才能查看"))

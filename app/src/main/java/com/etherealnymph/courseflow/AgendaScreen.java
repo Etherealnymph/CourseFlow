@@ -58,7 +58,7 @@ public class AgendaScreen implements MainActivity.Screen {
 
         LinearLayout top = Ui.row(a);
         LinearLayout titles = Ui.column(a);
-        titles.addView(Ui.eyebrow(a, "AGENDA · 日程", p));
+        titles.addView(Ui.eyebrow(a, "日程", p));
         LocalDate ref = weekMode ? weekMonday : selectedDate;
         int weekNo = termStart == null ? 0 : Dates.weekOf(termStart, ref);
         String weekLabel = weekNo > 0 ? "第 " + weekNo + " 周" : "学期前";
@@ -493,10 +493,14 @@ public class AgendaScreen implements MainActivity.Screen {
 
         int totalCourses = 0;
         int totalTodos = 0;
+        List<View> days = new ArrayList<>(7);
         for (int i = 0; i < 7; i++) {
             LocalDate date = weekMonday.plusDays(i);
-            totalCourses += occurrences(date).size();
-            totalTodos += store.todosOn(date).size();
+            List<Occ> classes = occurrences(date);
+            List<Store.Todo> todos = store.todosOn(date);
+            totalCourses += classes.size();
+            totalTodos += todos.size();
+            days.add(daySection(date, classes, todos));
         }
         LinearLayout stats = Ui.row(a);
         stats.setPadding(0, Ui.dp(a, 12), 0, Ui.dp(a, 4));
@@ -512,10 +516,7 @@ public class AgendaScreen implements MainActivity.Screen {
         }
         body.addView(stats);
 
-        for (int i = 0; i < 7; i++) {
-            LocalDate date = weekMonday.plusDays(i);
-            body.addView(daySection(date), sectionCardLp());
-        }
+        for (View day : days) body.addView(day, sectionCardLp());
     }
 
     private LinearLayout.LayoutParams sectionCardLp() {
@@ -525,7 +526,7 @@ public class AgendaScreen implements MainActivity.Screen {
         return lp;
     }
 
-    private View daySection(LocalDate date) {
+    private View daySection(LocalDate date, List<Occ> occurrences, List<Store.Todo> todos) {
         boolean today = date.equals(Dates.today());
         LinearLayout card = Ui.column(a);
         card.setBackground(Ui.stroke(a, today ? p.primarySoft : p.surface, p.line, 1, 18));
@@ -544,8 +545,6 @@ public class AgendaScreen implements MainActivity.Screen {
         if (today) head.addView(Ui.pill(a, "今天", p.primary, p));
         card.addView(head);
 
-        List<Occ> occurrences = occurrences(date);
-        List<Store.Todo> todos = store.todosOn(date);
         if (occurrences.isEmpty() && todos.isEmpty()) {
             TextView none = Ui.text(a, "没有安排", 11.5f, p.faint, false);
             none.setPadding(0, Ui.dp(a, 9), 0, 0);

@@ -55,21 +55,20 @@ public final class ClockAlarmScheduler {
     public static void scheduleAll(Context context) {
         ensureChannel(context);
         Store store = Store.get(context);
-        for (Store.Alarm alarm : store.data.alarms) schedule(context, alarm);
+        for (Store.Alarm alarm : store.data.alarms) {
+            if (alarm.enabled) schedule(context, alarm);
+        }
     }
 
     public static void schedule(Context context, Store.Alarm alarm) {
         if (alarm == null) return;
-        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        if (am == null) return;
-        for (int i = 0; i < 12; i++) am.cancel(pending(context, alarm.id, i));
         if (!alarm.enabled) {
             cancel(context, alarm);
             return;
         }
         long at = nextTrigger(context, alarm);
-        if (at <= 0) return;
-        scheduleAt(context, alarm, 0, at);
+        if (at > 0) scheduleAt(context, alarm, 0, at);
+        else cancelPending(context, alarm.id);
     }
 
     public static void scheduleRepeat(Context context, Store.Alarm alarm, int index) {
@@ -116,10 +115,7 @@ public final class ClockAlarmScheduler {
 
     public static void cancel(Context context, Store.Alarm alarm) {
         if (alarm == null) return;
-        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        if (am != null) {
-            for (int i = 0; i < 12; i++) am.cancel(pending(context, alarm.id, i));
-        }
+        cancelPending(context, alarm.id);
         NotificationManager nm = context.getSystemService(NotificationManager.class);
         if (nm != null) nm.cancel(code(alarm.id));
         AlarmRingService.stop(context);
@@ -211,13 +207,23 @@ public final class ClockAlarmScheduler {
                 .build();
     }
 
+    private static void cancelPending(Context context, String id) {
+        PendingIntent existing = pending(context, id, -1);
+        if (existing == null) return;
+        AlarmManager am = context.getSystemService(AlarmManager.class);
+        if (am != null) am.cancel(existing);
+        existing.cancel();
+    }
+
+    // Each alarm only ever has one next occurrence. Repeats update its extras.
     private static PendingIntent pending(Context context, String id, int index) {
         Intent intent = new Intent(context, ClockAlarmReceiver.class);
         intent.setAction(ACTION_TRIGGER);
         intent.putExtra(EXTRA_ID, id);
         intent.putExtra(EXTRA_REPEAT_INDEX, index);
-        return PendingIntent.getBroadcast(context, code(id + "#" + index), intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        intent.setIdentifier(id);
+        int flag = index < 0 ? PendingIntent.FLAG_NO_CREATE : PendingIntent.FLAG_UPDATE_CURRENT;
+        return PendingIntent.getBroadcast(context, code(id), intent, flag | PendingIntent.FLAG_IMMUTABLE);
     }
 
     static int code(String id) {

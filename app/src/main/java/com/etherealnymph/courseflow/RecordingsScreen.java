@@ -65,7 +65,7 @@ public class RecordingsScreen extends FrameLayout implements MainActivity.Screen
         LinearLayout head = Ui.row(a);
         head.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout titles = Ui.column(a);
-        titles.addView(Ui.eyebrow(a, "RECORDINGS · 录音", p));
+        titles.addView(Ui.eyebrow(a, "录音", p));
         String dir = a.store().data.recordingDir;
         if (dir == null || dir.isEmpty()) dir = "Music/时屿";
         TextView meta = Ui.text(a, "保存到手机 · " + dir, 11, p.faint, false);

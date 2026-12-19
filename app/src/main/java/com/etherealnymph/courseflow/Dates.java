@@ -13,7 +13,6 @@ import java.util.Locale;
 
 public final class Dates {
 
-    public static final ZoneId ZONE = ZoneId.systemDefault();
     private static final DateTimeFormatter HM = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd");
     private static final String[] WEEK_SHORT = {"", "一", "二", "三", "四", "五", "六", "日"};
@@ -22,7 +21,7 @@ public final class Dates {
     private Dates() {}
 
     public static LocalDate today() {
-        return LocalDate.now(ZONE);
+        return LocalDate.now(ZoneId.systemDefault());
     }
 
     public static LocalDate mondayOf(LocalDate date) {
@@ -123,15 +122,15 @@ public final class Dates {
     }
 
     public static long at(LocalDate date, int hour, int minute) {
-        return LocalDateTime.of(date, LocalTime.of(hour, minute)).atZone(ZONE).toInstant().toEpochMilli();
+        return LocalDateTime.of(date, LocalTime.of(hour, minute)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
     }
 
     public static LocalDate dateOf(long millis) {
-        return Instant.ofEpochMilli(millis).atZone(ZONE).toLocalDate();
+        return Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate();
     }
 
     public static LocalTime timeOf(long millis) {
-        return Instant.ofEpochMilli(millis).atZone(ZONE).toLocalTime();
+        return Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalTime();
     }
 
     public static String dueLabel(long millis) {
@@ -145,10 +144,10 @@ public final class Dates {
     }
 
     public static String nowTime() {
-        return time(LocalTime.now(ZONE));
+        return time(LocalTime.now(ZoneId.systemDefault()));
     }
 
     public static String stamp() {
-        return LocalDate.now(ZONE).format(DateTimeFormatter.BASIC_ISO_DATE);
+        return LocalDate.now(ZoneId.systemDefault()).format(DateTimeFormatter.BASIC_ISO_DATE);
     }
 }

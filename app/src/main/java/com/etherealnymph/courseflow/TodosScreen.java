@@ -76,7 +76,7 @@ public class TodosScreen implements MainActivity.Screen {
         header.setPadding(Ui.dp(a, 20), Ui.dp(a, 8), Ui.dp(a, 20), 0);
         LinearLayout top = Ui.row(a);
         LinearLayout titles = Ui.column(a);
-        titles.addView(Ui.eyebrow(a, "TASKS · 待办", p));
+        titles.addView(Ui.eyebrow(a, "待办", p));
         int done = 0;
         for (Store.Todo t : store.data.todos) if (t.done) done++;
         int active = store.data.todos.size() - done;
@@ -507,8 +507,8 @@ public class TodosScreen implements MainActivity.Screen {
 
     private void showMore() {
         Sheet sheet = new Sheet(a, p, "待办", "提醒与数据");
-        ScheduleScreen.addAction(sheet, R.drawable.ic_spark, "载入本学期待办清单",
-                "内置给出的 todo_list 示例 · 自动识别时间", () -> {
+        ScheduleScreen.addAction(sheet, R.drawable.ic_spark, "载入示例待办",
+                "3 项示例 · 自动识别时间", () -> {
                     sheet.dismiss();
                     a.importBuiltInTodos();
                 });

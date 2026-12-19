@@ -11,7 +11,10 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -19,9 +22,11 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -39,8 +44,15 @@ public final class Store {
 
     private final Context context;
     private final File file;
-    private final boolean demoMode;
+    private static final boolean DEMO_MODE = BuildConfig.DEMO_MODE;
     public Data data;
+
+    // All editor/import/alarm mutations end in save(). Rebuild only on the
+    // first agenda query after a change, never while drawing a day cell.
+    private Map<LocalDate, List<Todo>> byDay;
+    private ZoneId indexedZone;
+    private static final Comparator<Todo> BY_DUE = Comparator
+            .comparing((Todo t) -> t.done).thenComparingLong(t -> t.dueAt);
 
     public static synchronized Store get(Context context) {
         if (instance == null) instance = new Store(context.getApplicationContext());
@@ -49,14 +61,13 @@ public final class Store {
 
     private Store(Context context) {
         this.context = context;
-        this.demoMode = context.getResources().getBoolean(R.bool.demo_mode);
         this.file = new File(context.getFilesDir(),
-                demoMode ? "courseflow_demo.json" : "courseflow.json");
+                DEMO_MODE ? "courseflow_demo.json" : "courseflow.json");
         load();
     }
 
     public boolean isDemoMode() {
-        return demoMode;
+        return DEMO_MODE;
     }
 
     // ------------------------------------------------------------------ data
@@ -286,10 +297,13 @@ public final class Store {
 
     private void load() {
         data = null;
+        boolean migrated = false;
         if (file.exists()) {
             try {
                 String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
-                data = parseApp(new JSONObject(text));
+                JSONObject root = new JSONObject(text);
+                data = parseApp(root);
+                migrated = root.optInt("storageRevision", 0) >= 1;
             } catch (Exception ignored) {
                 File broken = new File(context.getFilesDir(), "courseflow.broken.json");
                 //noinspection ResultOfMethodCallIgnored
@@ -298,10 +312,11 @@ public final class Store {
             }
         }
         if (data == null) {
-            data = demoMode ? demoSeedData() : seedData();
+            data = DEMO_MODE ? demoSeedData() : seedData();
             save();
         } else {
             ensureDefaults(data);
+            if (!migrated) save();
         }
     }
 
@@ -338,25 +353,10 @@ public final class Store {
             if (s.segments == null) s.segments = new ArrayList<>();
             if (s.id == null || s.id.isEmpty()) s.id = newId("slot");
         }
-        // Migrate the previous built-in demo (6 large periods, 7 sample
-        // courses) to the real 2026–2027 timetable with 11 periods.
-        if (d.timetable.timeSlots.size() == 6 && !d.timetable.courses.isEmpty()
-                && d.timetable.timeSlots.get(0).name.contains("1–2")
-                && d.timetable.timeSlots.get(1).name.contains("3–4")) {
-            boolean oldDemo = false;
-            for (Course c : d.timetable.courses) {
-                if ("数据结构".equals(c.name) || "高等数学".equals(c.name)) {
-                    oldDemo = true;
-                    break;
-                }
-            }
-            if (oldDemo) d.timetable = seedData().timetable;
-        }
         for (Note n : d.notes) if (n.attachments == null) n.attachments = new ArrayList<>();
         for (Todo t : d.todos) {
             if (t.attachments == null) t.attachments = new ArrayList<>();
         }
-        save();
     }
 
     private static void normalizeSession(Session s) {
@@ -398,23 +398,23 @@ public final class Store {
     }
 
     public synchronized void save() {
+        byDay = null;
         try {
             JSONObject root = appToJson(data);
-            byte[] bytes = root.toString(2).getBytes(StandardCharsets.UTF_8);
+            root.put("storageRevision", 1);
+            // Exports remain indented. Keep the private copy compact and
+            // replace it in one filesystem operation after syncing the temp.
+            byte[] bytes = root.toString().getBytes(StandardCharsets.UTF_8);
             File tmp = new File(file.getParentFile(), file.getName() + ".tmp");
             try (FileOutputStream out = new FileOutputStream(tmp)) {
                 out.write(bytes);
                 out.getFD().sync();
             }
-            if (file.exists() && !file.delete()) {
-                // Continue: renameTo below still replaces on most Linux file systems.
-            }
-            if (!tmp.renameTo(file)) {
-                try (FileOutputStream out = new FileOutputStream(file)) {
-                    out.write(bytes);
-                }
-                //noinspection ResultOfMethodCallIgnored
-                tmp.delete();
+            try {
+                Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException unsupported) {
+                Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (Exception e) {
             android.util.Log.e("CourseFlow", "save failed", e);
@@ -439,7 +439,7 @@ public final class Store {
         a.hour = hour;
         a.minute = minute;
         a.mode = mode;
-        a.enabled = true;
+        a.enabled = !DEMO_MODE;
         a.weekdays = 0x1F;
         return a;
     }
@@ -447,8 +447,8 @@ public final class Store {
     private Data demoSeedData() {
         Data d = new Data();
         d.createdAt = System.currentTimeMillis();
-        d.timetable.name = "2026 秋季示例课表";
-        d.timetable.termStart = "2026-08-31";
+        d.timetable.name = "示例课表";
+        d.timetable.termStart = Dates.date(Dates.mondayOf(Dates.today()));
 
         TimeSlot p1 = slot("第 1 节", 8, 30, 9, 15);
         TimeSlot p2 = slot("第 2 节", 9, 20, 10, 5);
@@ -500,13 +500,10 @@ public final class Store {
         n2.updatedAt = now;
         d.notes.add(n2);
 
-        Todo t1 = todo("提交课程作业", "示例待办：默认提前 2 小时提醒。",
-                Dates.at(Dates.today().plusDays(1), 20, 0), 1);
-        d.todos.add(t1);
-        Todo t2 = todo("阅读示例笔记", "", Dates.at(Dates.today().plusDays(2), 12, 0), 0);
-        d.todos.add(t2);
-        Todo t3 = todo("整理本周计划", "可以在这里写备注、插图片或录音。", 0, 0);
-        d.todos.add(t3);
+        // Public examples never register alarms or send unsolicited reminders.
+        d.todos.add(todo("提交课程作业", "设定截止时间后，可以选择提前提醒。", 0, 1));
+        d.todos.add(todo("阅读示例笔记", "", 0, 0));
+        d.todos.add(todo("整理本周计划", "可以在这里写备注、插图片或录音。", 0, 0));
 
         d.alarms.addAll(defaultAlarms());
         d.alarmsSeeded = true;
@@ -786,7 +783,8 @@ public final class Store {
             JSONObject o = arr.optJSONObject(i);
             if (o == null) continue;
             Alarm a = new Alarm();
-            a.id = o.optString("id", newId("alarm"));
+            a.id = o.optString("id", "");
+            if (a.id.isEmpty()) a.id = newId("alarm");
             a.label = o.optString("label", "闹钟");
             a.hour = Math.max(0, Math.min(23, o.optInt("hour", 7)));
             a.minute = Math.max(0, Math.min(59, o.optInt("minute", 30)));
@@ -835,7 +833,8 @@ public final class Store {
             JSONObject o = arr.optJSONObject(i);
             if (o == null) continue;
             Recording r = new Recording();
-            r.id = o.optString("id", newId("rec"));
+            r.id = o.optString("id", "");
+            if (r.id.isEmpty()) r.id = newId("rec");
             r.name = o.optString("name", "录音");
             r.uri = o.optString("uri", "");
             r.durationMs = o.optLong("durationMs", 0);
@@ -1137,7 +1136,7 @@ public final class Store {
 
     /** The curated 2026–2027 first-semester table, also used on first run. */
     public Timetable builtInSemesterTimetable() {
-        return demoMode ? demoSeedData().timetable : seedData().timetable;
+        return DEMO_MODE ? demoSeedData().timetable : seedData().timetable;
     }
 
     public static ArrayList<Holiday> parseHolidayText(String text) throws JSONException {
@@ -1205,14 +1204,22 @@ public final class Store {
         return null;
     }
 
-    public List<Todo> todosOn(LocalDate date) {
-        ArrayList<Todo> result = new ArrayList<>();
-        for (Todo t : data.todos) {
-            if (t.dueAt > 0 && Dates.dateOf(t.dueAt).equals(date)) result.add(t);
+    public synchronized List<Todo> todosOn(LocalDate date) {
+        ZoneId zone = ZoneId.systemDefault();
+        if (byDay == null || !zone.equals(indexedZone)) {
+            Map<LocalDate, List<Todo>> index = new HashMap<>();
+            for (Todo t : data.todos) {
+                if (t.dueAt > 0) {
+                    LocalDate due = Instant.ofEpochMilli(t.dueAt).atZone(zone).toLocalDate();
+                    index.computeIfAbsent(due, d -> new ArrayList<>()).add(t);
+                }
+            }
+            for (List<Todo> day : index.values()) day.sort(BY_DUE);
+            indexedZone = zone;
+            byDay = index;
         }
-        result.sort(Comparator.comparing((Todo t) -> t.done)
-                .thenComparingLong(t -> t.dueAt <= 0 ? Long.MAX_VALUE : t.dueAt));
-        return result;
+        // Callers get their own list, as before.
+        return new ArrayList<>(byDay.getOrDefault(date, Collections.emptyList()));
     }
 
     // ------------------------------------------------------------- notes io
@@ -1424,7 +1431,8 @@ public final class Store {
             JSONObject o = arr.optJSONObject(i);
             if (o == null) continue;
             Attachment a = new Attachment();
-            a.id = o.optString("id", newId("att"));
+            a.id = o.optString("id", "");
+            if (a.id.isEmpty()) a.id = newId("att");
             a.type = o.optString("type", "file");
             a.name = o.optString("name", "附件");
             a.path = o.optString("path", "");

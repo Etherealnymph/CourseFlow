@@ -175,6 +175,7 @@ public final class CalendarSheet {
                 del.setOnClickListener(v -> {
                     store.data.holidays.remove(holiday);
                     store.save();
+                    ClockAlarmScheduler.scheduleAll(a);
                     render[0].run();
                     if (onChanged != null) onChanged.run();
                 });
@@ -224,6 +225,7 @@ public final class CalendarSheet {
             h.workday = workday[0];
             store.data.holidays.add(h);
             store.save();
+            ClockAlarmScheduler.scheduleAll(a);
             name.setText("");
             render[0].run();
             if (onChanged != null) onChanged.run();

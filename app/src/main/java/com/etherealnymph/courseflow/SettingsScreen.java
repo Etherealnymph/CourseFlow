@@ -39,12 +39,16 @@ public class SettingsScreen implements MainActivity.Screen {
         body.setPadding(Ui.dp(a, 20), Ui.dp(a, 8), Ui.dp(a, 20), Ui.dp(a, 34));
         scroll.addView(body);
 
-        body.addView(Ui.eyebrow(a, "PREFERENCES · 设置", p));
+        body.addView(Ui.eyebrow(a, "设置", p));
 
         body.addView(hero(), topLp(8));
 
         body.addView(section("外观"), topLp(24));
         body.addView(themeGroup(), topLp(9));
+        LinearLayout display = group();
+        addRow(display, R.drawable.ic_settings, "显示设置", "字体大小、默认窗口大小",
+                null, false, () -> DisplayOptions.show(a));
+        body.addView(display, topLp(9));
 
         body.addView(section("课程表"), topLp(24));
         body.addView(courseGroup(), topLp(9));
@@ -61,7 +65,7 @@ public class SettingsScreen implements MainActivity.Screen {
         TextView companion = buildCompanion();
         companion.setPadding(0, Ui.dp(a, 24), 0, 0);
         body.addView(companion);
-        TextView footer = Ui.caption(a, "时屿 COURSEFLOW  ·  v1.2.2  ·  JSON schema v2", p);
+        TextView footer = Ui.caption(a, "时屿 · 1.3.0", p);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, Ui.dp(a, 5), 0, 0);
         body.addView(footer);
@@ -173,7 +177,7 @@ public class SettingsScreen implements MainActivity.Screen {
         group.setBackground(Ui.stroke(a, p.surface, p.line, 1, 18));
         group.setPadding(Ui.dp(a, 8), Ui.dp(a, 8), Ui.dp(a, 8), Ui.dp(a, 8));
         String mode = store.data.theme == null ? "system" : store.data.theme;
-        group.addView(themeOption("自动", R.drawable.ic_settings, "system".equals(mode), "system"));
+        group.addView(themeOption("跟随系统", R.drawable.ic_settings, "system".equals(mode), "system"));
         group.addView(themeOption("日间", R.drawable.ic_sun, "light".equals(mode), "light"));
         group.addView(themeOption("夜间", R.drawable.ic_moon, "dark".equals(mode), "dark"));
         return group;
@@ -220,8 +224,8 @@ public class SettingsScreen implements MainActivity.Screen {
         addRow(group, R.drawable.ic_info, "JSON 格式",
                 "查看字段说明与完整示例", null, false, () -> showTimetableFormat(a));
         addDivider(group);
-        addRow(group, R.drawable.ic_calendar, "载入本学期课表",
-                "2026–2027 第一学期 · 11 节作息", null, false, a::loadSemesterTimetable);
+        addRow(group, R.drawable.ic_calendar, "载入内置课表",
+                store.isDemoMode() ? "示例课表 · 11 节作息" : "2026–2027 第一学期 · 11 节作息", null, false, a::loadSemesterTimetable);
         return group;
     }
 
@@ -278,10 +282,10 @@ public class SettingsScreen implements MainActivity.Screen {
     private View aboutGroup() {
         LinearLayout group = group();
         addRow(group, R.drawable.ic_info, "版本",
-                "时屿 1.2.2 (versionCode 5)", "Android 14", false, () -> showAbout());
+                "时屿 Next 1.3.0", "Android 14", false, () -> showAbout());
         addDivider(group);
         addRow(group, R.drawable.ic_shield, "数据与隐私",
-                "所有数据只写入应用私有目录，不联网", null, false, this::showPrivacy);
+                "所有数据保存在本机，无网络权限", null, false, this::showPrivacy);
         addDivider(group);
         addRow(group, R.drawable.ic_trash, "清空全部数据",
                 "课程、笔记、待办与私密空间都会被删除", null, true, this::confirmReset);
@@ -382,18 +386,14 @@ public class SettingsScreen implements MainActivity.Screen {
     }
 
     private void showAbout() {
-        Sheet sheet = new Sheet(a, p, "关于时屿", "COURSEFLOW · v1.2.2");
+        Sheet sheet = new Sheet(a, p, "关于时屿", "CourseFlow Next · v1.3.0");
         LinearLayout art = new LinearLayout(a);
         art.setOrientation(LinearLayout.HORIZONTAL);
         art.setGravity(Gravity.CENTER);
         art.setPadding(0, Ui.dp(a, 10), 0, Ui.dp(a, 18));
-        FrameLayout mark = new FrameLayout(a);
-        mark.setBackground(Ui.bg(a, p.primary, 16));
-        TextView letter = Ui.text(a, "课", 28, p.onPrimary, true);
-        FrameLayout.LayoutParams llp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        llp.gravity = Gravity.CENTER;
-        mark.addView(letter, llp);
+        ImageView mark = new ImageView(a);
+        mark.setImageResource(R.drawable.app_mark);
+        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         art.addView(mark, new LinearLayout.LayoutParams(Ui.dp(a, 64), Ui.dp(a, 64)));
         sheet.add(art);
         TextView intro = Ui.text(a, "一款安静、离线优先的课程表与个人任务工具。周课表、日程、笔记与待办被放在同一个容器里，数据只属于你。",
@@ -402,10 +402,10 @@ public class SettingsScreen implements MainActivity.Screen {
         intro.setLineSpacing(Ui.dp(a, 4), 1f);
         sheet.add(intro);
         sheet.label("能力");
-        sheet.add(Ui.text(a, "· 周课表 / 日课程任务 / 周课程任务\n· 多教师、分段时间、学期第一周\n· 日间与夜间两套完整配色\n· 笔记与待办搜索、时间提醒\n· AES-256-GCM 私密笔记\n· 课程表与笔记待办 JSON 导入导出",
+        sheet.add(Ui.text(a, "· 周课表 / 日课程任务 / 周课程任务\n· 多教师、分段时间、学期第一周\n· 跟随系统、日间和夜间主题\n· 笔记与待办搜索、时间提醒\n· AES-256-GCM 私密笔记\n· 课程表与笔记待办 JSON 导入导出",
                 12.5f, p.ink, false));
         sheet.label("版本");
-        sheet.add(Ui.text(a, "1.2.2  ·  versionCode 5  ·  targetSdk 34 (Android 14)", 12, p.faint, false));
+        sheet.add(Ui.text(a, "1.3.0  ·  versionCode 5  ·  targetSdk 34 (Android 14)", 12, p.faint, false));
         TextView close = Ui.primaryButton(a, "关闭", p);
         close.setOnClickListener(v -> sheet.dismiss());
         sheet.footer().addView(close);
@@ -415,7 +415,7 @@ public class SettingsScreen implements MainActivity.Screen {
     private void showPrivacy() {
         Sheet sheet = new Sheet(a, p, "数据与隐私", "没有服务器，也没有账号");
         TextView body = Ui.text(a,
-                "· 课程表、笔记、待办、设置都保存在应用私有目录的 courseflow.json 中。\n\n"
+                "· 课程表、笔记、待办、设置保存在应用私有目录中。\n\n"
                         + "· 应用不申请网络权限，不会上传任何内容。\n\n"
                         + "· 私密笔记的标题和正文使用 AES-256-GCM 加密，密钥由密码经 PBKDF2-HMAC-SHA256 派生，仅存在于解锁后的内存中。\n\n"
                         + "· 导出文件由你选择保存位置。加密私密笔记的导出只包含密文，密码不会写入文件。\n\n"

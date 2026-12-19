@@ -96,6 +96,12 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(base);
+        DisplayOptions.apply(this);
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         store = Store.get(this);
@@ -123,23 +129,19 @@ public class MainActivity extends Activity {
 
     private void showWelcome() {
         if (isFinishing() || isDestroyed()) return;
-        Sheet sheet = new Sheet(this, p, "欢迎来到时屿", "COURSEFLOW · 把一周安排得从容一点");
+        Sheet sheet = new Sheet(this, p, "欢迎来到时屿", "提前安排一周的学习和生活");
         LinearLayout hero = Ui.row(this);
         hero.setGravity(Gravity.CENTER);
         hero.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 18));
-        FrameLayout mark = new FrameLayout(this);
-        mark.setBackground(Ui.bg(this, p.primary, 20));
-        TextView letter = Ui.text(this, "课", 34, p.onPrimary, true);
-        FrameLayout.LayoutParams mlp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        mlp.gravity = Gravity.CENTER;
-        mark.addView(letter, mlp);
+        ImageView mark = new ImageView(this);
+        mark.setImageResource(R.drawable.app_mark);
+        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         hero.addView(mark, new LinearLayout.LayoutParams(Ui.dp(this, 78), Ui.dp(this, 78)));
         sheet.add(hero);
 
         TextView intro = Ui.text(this,
-                "周课表、日程、笔记与待办，都在同一个安静的容器里。应用完全离线运行，数据保存在本机。\n\n"
-                        + "现在可以先放一份示例数据熟悉界面，也可以从一张空白课表开始。",
+                "在这里管理课表、日程、笔记和待办。数据保存在本机，离线也能用。\n\n"
+                        + "选择示例课表，或从空白课表开始。",
                 13, p.sub, false);
         intro.setLineSpacing(Ui.dp(this, 4), 1f);
         sheet.add(intro);
@@ -221,6 +223,7 @@ public class MainActivity extends Activity {
         root.addView(stack, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        DisplayOptions.fit(stack);
         contentFrame = new FrameLayout(this);
         contentFrame.setClipChildren(false);
         stack.addView(contentFrame, new LinearLayout.LayoutParams(
@@ -619,7 +622,7 @@ public class MainActivity extends Activity {
                 "导入待办", false, () -> {
                     store.data.todos.addAll(imported);
                     store.save();
-                    AlarmScheduler.rescheduleAll(this);
+                    AlarmScheduler.restoreFuture(this, imported);
                     showTab(TAB_TODOS, true);
                     Ui.toast(this, "待办已导入");
                 });
@@ -639,14 +642,14 @@ public class MainActivity extends Activity {
     }
 
     public void loadSemesterTimetable() {
-        Sheet.confirm(this, p, "载入 2026–2027 第一学期？",
-                "会替换当前课程表为内置的 2026–2027 第一学期课表，笔记、待办和私密空间不受影响。",
+        Sheet.confirm(this, p, "载入内置课表？",
+                "将替换当前课表。笔记、待办和私密空间会保留。",
                 "载入课表", false, () -> {
                     store.replaceTimetable(store.builtInSemesterTimetable());
                     scheduleWeekOffset = 0;
                     agendaWeekOffset = 0;
                     showTab(TAB_SCHEDULE, true);
-                    Ui.toast(this, "本学期课表已载入");
+                    Ui.toast(this, "内置课表已载入");
                 });
     }
 
@@ -725,6 +728,7 @@ public class MainActivity extends Activity {
                     store.data.holidays.add(imported);
                 }
                 store.save();
+                ClockAlarmScheduler.scheduleAll(this);
                 Ui.toast(this, "已导入 " + holidays.size() + " 个节假日 / 调休日");
                 refresh();
             } else if (requestCode == REQ_IMPORT_TODO_LIST) {
@@ -793,6 +797,7 @@ public class MainActivity extends Activity {
         replace.setOnClickListener(v -> {
             Sheet.confirm(this, p, "确认替换？", "现有的全部普通笔记和待办会被导入文件替换，此操作无法撤销。",
                     "替换", true, () -> {
+                        for (Store.Todo todo : store.data.todos) AlarmScheduler.cancel(this, todo);
                         Store.ImportResult r = store.applyNotesBundle(b, true);
                         pendingNotes = null;
                         AlarmScheduler.rescheduleAll(this);
@@ -899,8 +904,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        AlarmScheduler.rescheduleAll(this);
-        ClockAlarmScheduler.scheduleAll(this);
+        ((App) getApplication()).onReturnToApp();
         if (tab == TAB_NOTES && notesScreen != null) notesScreen.onActivityResume();
         if (tab == TAB_SETTINGS && screen != null) showTab(TAB_SETTINGS, false);
     }

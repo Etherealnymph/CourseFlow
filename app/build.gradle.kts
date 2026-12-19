@@ -6,17 +6,21 @@ android {
     namespace = "com.etherealnymph.courseflow"
     compileSdk = 34
 
+    buildFeatures { buildConfig = true }
+
     defaultConfig {
-        applicationId = "com.etherealnymph.courseflow"
+        buildConfigField("boolean", "DEMO_MODE", "true")
+        applicationId = "com.etherealnymph.courseflow.next"
         minSdk = 29
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.2.2"
+        versionCode = 6
+        versionName = "1.3.0"
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

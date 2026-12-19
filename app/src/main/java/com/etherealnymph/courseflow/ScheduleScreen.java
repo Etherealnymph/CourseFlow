@@ -46,7 +46,7 @@ public class ScheduleScreen implements MainActivity.Screen {
 
         LinearLayout brandRow = Ui.row(a);
         brandRow.setGravity(Gravity.CENTER_VERTICAL);
-        brandRow.addView(Ui.eyebrow(a, "SCHEDULE · 课表", p), new LinearLayout.LayoutParams(0,
+        brandRow.addView(Ui.eyebrow(a, "课表", p), new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         ImageView theme = Ui.iconButton(a, a.isDark() ? R.drawable.ic_sun : R.drawable.ic_moon,
@@ -281,8 +281,8 @@ public class ScheduleScreen implements MainActivity.Screen {
             sheet.dismiss();
             SettingsScreen.showTimetableFormat(a);
         });
-        addAction(sheet, R.drawable.ic_spark, "载入 2026–2027 第一学期",
-                "内置本学期课表 · 11 节作息", () -> {
+        addAction(sheet, R.drawable.ic_spark, "载入内置课表",
+                "每周 7 天 · 11 节作息", () -> {
                     sheet.dismiss();
                     a.loadSemesterTimetable();
                 });

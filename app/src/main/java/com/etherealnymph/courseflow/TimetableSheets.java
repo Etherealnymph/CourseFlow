@@ -192,11 +192,11 @@ public final class TimetableSheets {
 
         Sheet sheet = new Sheet(a, p, isNew ? "添加课程" : "编辑课程",
                 isNew ? "课程名称、地点、教师与上课时间" : "修改会立即应用到课程表");
-        EditText name = Ui.input(a, "课程名称，例如：电磁场理论", p, false);
+        EditText name = Ui.input(a, "课程名称，例如 高等数学", p, false);
         name.setText(draft.name);
         sheet.label("课程名称");
         sheet.add(name);
-        EditText code = Ui.input(a, "课程代码，例如：G2700940.03", p, false);
+        EditText code = Ui.input(a, "课程代码，例如 CS1002", p, false);
         code.setText(draft.code);
         sheet.label("课程代码");
         sheet.add(code);
@@ -528,7 +528,7 @@ public final class TimetableSheets {
         sheet.add(weeksHint);
 
         sheet.label("本时段地点（可留空）");
-        EditText location = Ui.input(a, "留空沿用课程默认地点，例如：品学楼C216", p, false);
+        EditText location = Ui.input(a, "留空沿用课程默认地点，例如 教学楼 A201", p, false);
         location.setText(picked.location);
         sheet.add(location);
 

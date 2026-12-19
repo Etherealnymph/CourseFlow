@@ -103,7 +103,7 @@ public final class AlarmScheduler {
         }
         AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
-        PendingIntent pi = alarmIntent(context, todo.id, kind);
+        PendingIntent pi = alarmIntent(context, todo.id, kind, PendingIntent.FLAG_UPDATE_CURRENT);
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
@@ -134,15 +134,33 @@ public final class AlarmScheduler {
 
     private static void cancelAlarm(Context context, Store.Todo todo, String kind) {
         AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        if (am != null) am.cancel(alarmIntent(context, todo.id, kind));
+        if (am == null) return;
+        PendingIntent existing = alarmIntent(context, todo.id, kind, PendingIntent.FLAG_NO_CREATE);
+        if (existing != null) {
+            am.cancel(existing);
+            existing.cancel();
+        }
     }
 
     public static void rescheduleAll(Context context) {
         ensureChannel(context);
-        Store store = Store.get(context);
-        for (Store.Todo todo : store.data.todos) {
+        restoreFuture(context, Store.get(context).data.todos);
+    }
+
+    // A restore has no previous edit to cancel. Do not create empty PendingIntents
+    // or issue notification cancellations for each absent/past reminder.
+    static void restoreFuture(Context context, Iterable<Store.Todo> todos) {
+        long now = System.currentTimeMillis();
+        for (Store.Todo todo : todos) {
             if (todo.done) continue;
-            schedule(context, todo);
+            if (todo.remindAt > now) scheduleOne(context, todo, KIND_START, todo.remindAt);
+            if (todo.dueAt > now) {
+                scheduleOne(context, todo, KIND_DUE, todo.dueAt);
+                long advance = todo.dueAt - todo.advanceMinutes * 60_000L;
+                if (todo.advanceMinutes > 0 && advance > now) {
+                    scheduleOne(context, todo, KIND_ADVANCE, advance);
+                }
+            }
         }
     }
 
@@ -214,13 +232,14 @@ public final class AlarmScheduler {
         showNotification(context, t);
     }
 
-    private static PendingIntent alarmIntent(Context context, String todoId, String kind) {
+    private static PendingIntent alarmIntent(Context context, String todoId, String kind, int flag) {
         Intent intent = new Intent(context, TodoAlarmReceiver.class);
         intent.setAction(ACTION_ALARM);
         intent.putExtra(EXTRA_ID, todoId);
         intent.putExtra(EXTRA_KIND, kind);
+        intent.setIdentifier(todoId + ":" + kind);
         return PendingIntent.getBroadcast(context, requestCode(todoId + kind), intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                flag | PendingIntent.FLAG_IMMUTABLE);
     }
 
     private static int requestCode(String id) {

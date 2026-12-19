@@ -16,6 +16,12 @@ public class AlarmActivity extends Activity {
     private String alarmId = "";
 
     @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(base);
+        DisplayOptions.apply(this);
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (android.os.Build.VERSION.SDK_INT >= 27) {
@@ -43,7 +49,7 @@ public class AlarmActivity extends Activity {
         root.setBackgroundColor(p.bg);
         root.setPadding(Ui.dp(this, 28), Ui.dp(this, 40), Ui.dp(this, 28), Ui.dp(this, 40));
 
-        TextView eyebrow = Ui.eyebrow(this, "ALARM · 闹钟", p);
+        TextView eyebrow = Ui.eyebrow(this, "闹钟", p);
         eyebrow.setGravity(Gravity.CENTER);
         root.addView(eyebrow);
 

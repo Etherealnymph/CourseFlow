@@ -1,4 +1,4 @@
-#requires -version 5.1
+﻿#requires -version 5.1
 <#
 .SYNOPSIS
   Builds, aligns and signs 课序 / CourseFlow without Gradle.
@@ -14,11 +14,11 @@
 param(
     [string]$JdkPath = '',
     [string]$SdkPath = '',
-    [int]$VersionCode = 5,
-    [string]$VersionName = '1.2.2',
-    [switch]$Demo,
+    [int]$VersionCode = 6,
+    [string]$VersionName = '1.3.0',
+    [switch]$Demo = $true,
     [string]$OutputSuffix = '',
-    [string]$AppLabel = '时屿'
+    [string]$AppLabel = '时屿 Next'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -47,11 +47,10 @@ $aapt2 = Join-Path $buildTools 'aapt2.exe'
 $zipalign = Join-Path $buildTools 'zipalign.exe'
 $d8Jar = Join-Path $buildTools 'lib\d8.jar'
 $apksignerJar = Join-Path $buildTools 'lib\apksigner.jar'
-$keystore = Join-Path $projectRoot 'keystore\courseflow-demo.jks'
-$keystorePassword = $env:APK_KEYSTORE_PASSWORD
-if ([string]::IsNullOrWhiteSpace($keystorePassword)) {
-    throw 'Set APK_KEYSTORE_PASSWORD before creating or signing an APK.'
-}
+# Use a separate key for the side-by-side application ID. The keystore
+# and its optional Windows DPAPI password are never copied into dist.
+$keyDir = Join-Path $env:LOCALAPPDATA 'Guanlan\AndroidSigning\CourseFlow'
+$keystore = if ($env:APK_KEYSTORE_PATH) { $env:APK_KEYSTORE_PATH } else { Join-Path $keyDir 'next.p12' }
 $keyAlias = 'courseflow'
 
 foreach ($required in @($java, $javac, $aapt2, $zipalign, $androidJar, $d8Jar, $apksignerJar)) {
@@ -61,56 +60,57 @@ foreach ($required in @($java, $javac, $aapt2, $zipalign, $androidJar, $d8Jar, $
 $env:JAVA_HOME = $JdkPath
 $env:Path = "$(Join-Path $JdkPath 'bin');$env:Path"
 
-if (Test-Path $buildRoot) { Remove-Item $buildRoot -Recurse -Force }
+if (Test-Path $buildRoot) {
+    $resolved = (Resolve-Path -LiteralPath $buildRoot).Path
+    if ($resolved -ne (Join-Path $PSScriptRoot 'build\manual') -or
+        (Get-Item -LiteralPath (Split-Path $resolved), $resolved | Where-Object LinkType)) {
+        throw 'Refusing to clean an unexpected build path.'
+    }
+    Remove-Item -LiteralPath $resolved -Recurse -Force
+}
 New-Item -ItemType Directory -Force -Path `
-    (Join-Path $buildRoot 'compiled'), `
     (Join-Path $buildRoot 'gen'), `
     (Join-Path $buildRoot 'classes'), `
     (Join-Path $buildRoot 'dex'), `
     $distRoot | Out-Null
 
-$manifestText = Get-Content (Join-Path $appRoot 'AndroidManifest.xml') -Raw
+$manifestText = Get-Content (Join-Path $appRoot 'AndroidManifest.xml') -Encoding UTF8 -Raw
 if ($manifestText -notmatch 'package\s*=') {
     $manifestText = $manifestText -replace '<manifest\s', "<manifest package=`"$packageName`" "
 }
 $manifestText = $manifestText.Replace('android:label="@string/app_name"',
-    'android:label="' + $AppLabel + '"')
+    'android:label="' + [System.Security.SecurityElement]::Escape($AppLabel) + '"')
 $manifestFile = Join-Path $buildRoot 'AndroidManifest.xml'
 [System.IO.File]::WriteAllText($manifestFile, $manifestText, [System.Text.UTF8Encoding]::new($false))
 
-$configPath = Join-Path $appRoot 'res\values\config.xml'
-$configOriginal = [System.IO.File]::ReadAllText($configPath)
-if ($Demo) {
-    $config = '<?xml version="1.0" encoding="utf-8"?><resources><bool name="demo_mode">true</bool></resources>'
-    [System.IO.File]::WriteAllText($configPath, $config,
-        [System.Text.UTF8Encoding]::new($false))
-}
+Write-Host '[1/7] Compiling resources' -ForegroundColor Cyan
+& $aapt2 compile --dir (Join-Path $appRoot 'res') -o (Join-Path $buildRoot 'compiled.zip')
+if ($LASTEXITCODE -ne 0) { throw 'aapt2 compile failed' }
 
-try {
-    Write-Host '[1/7] Compiling resources' -ForegroundColor Cyan
-    & $aapt2 compile --dir (Join-Path $appRoot 'res') -o (Join-Path $buildRoot 'compiled.zip')
-    if ($LASTEXITCODE -ne 0) { throw 'aapt2 compile failed' }
+Write-Host '[2/7] Linking resources and generating R.java' -ForegroundColor Cyan
+$linkArgs = @(
+    '-o', (Join-Path $buildRoot 'app-unsigned.apk'),
+    '-I', $androidJar,
+    '--manifest', $manifestFile,
+    '--java', (Join-Path $buildRoot 'gen'),
+    '--proguard', (Join-Path $buildRoot 'resources.pro'),
+    '--min-sdk-version', '29',
+    '--target-sdk-version', '34',
+    '--rename-manifest-package', "$packageName.next",
+    '--version-code', $VersionCode,
+    '--version-name', $VersionName,
+    '--auto-add-overlay',
+    '-A', (Join-Path $appRoot 'assets'),
+    (Join-Path $buildRoot 'compiled.zip')
+)
+& $aapt2 link @linkArgs
+if ($LASTEXITCODE -ne 0) { throw 'aapt2 link failed' }
 
-    Write-Host '[2/7] Linking resources and generating R.java' -ForegroundColor Cyan
-    $linkArgs = @(
-        '-o', (Join-Path $buildRoot 'app-unsigned.apk'),
-        '-I', $androidJar,
-        '--manifest', $manifestFile,
-        '--java', (Join-Path $buildRoot 'gen'),
-        '--min-sdk-version', '29',
-        '--target-sdk-version', '34',
-        '--version-code', $VersionCode,
-        '--version-name', $VersionName,
-        '--auto-add-overlay',
-        '-A', (Join-Path $appRoot 'assets'),
-        (Join-Path $buildRoot 'compiled.zip')
-    )
-    & $aapt2 link @linkArgs
-    if ($LASTEXITCODE -ne 0) { throw 'aapt2 link failed' }
-} finally {
-    [System.IO.File]::WriteAllText($configPath, $configOriginal,
-        [System.Text.UTF8Encoding]::new($false))
-}
+# Use a compile-time flag so R8 can drop the other edition's sample data.
+$sample = $Demo.IsPresent.ToString().ToLowerInvariant()
+$buildConfig = "package $packageName; public final class BuildConfig { public static final boolean DEMO_MODE = $sample; }"
+[IO.File]::WriteAllText((Join-Path $buildRoot 'gen\BuildConfig.java'), $buildConfig,
+    [Text.UTF8Encoding]::new($false))
 
 Write-Host '[3/7] Compiling Java sources' -ForegroundColor Cyan
 $javaFiles = @(
@@ -128,18 +128,20 @@ $javaFiles = @(
     @javaFiles
 if ($LASTEXITCODE -ne 0) { throw 'javac failed' }
 
-Write-Host '[4/7] Dexing classes' -ForegroundColor Cyan
+Write-Host '[4/7] Optimizing and dexing classes' -ForegroundColor Cyan
 $classFiles = @(
     Get-ChildItem (Join-Path $buildRoot 'classes') -Recurse -Filter '*.class' |
         ForEach-Object { $_.FullName }
 )
-& $java -cp $d8Jar com.android.tools.r8.D8 `
+& $java -cp $d8Jar com.android.tools.r8.R8 `
+    --pg-conf (Join-Path $buildRoot 'resources.pro') `
+    --pg-conf (Join-Path $projectRoot 'app\proguard-rules.pro') `
     --lib $androidJar `
     --min-api 29 `
     --release `
     --output (Join-Path $buildRoot 'dex') `
     @classFiles
-if ($LASTEXITCODE -ne 0) { throw 'd8 failed' }
+if ($LASTEXITCODE -ne 0) { throw 'R8 failed' }
 
 Write-Host '[5/7] Packaging classes.dex' -ForegroundColor Cyan
 Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
@@ -158,30 +160,48 @@ $aligned = Join-Path $buildRoot 'app-aligned.apk'
 if ($LASTEXITCODE -ne 0) { throw 'zipalign failed' }
 
 Write-Host '[7/7] Signing APK' -ForegroundColor Cyan
-if (-not (Test-Path $keystore)) {
-    New-Item -ItemType Directory -Force -Path (Split-Path $keystore) | Out-Null
-    & $keytool -genkeypair `
-        -keystore $keystore `
-        -storepass $keystorePassword `
-        -alias $keyAlias `
-        -keypass $keystorePassword `
-        -dname 'CN=CourseFlow, O=Ethereal Nymph, C=CN' `
-        -keyalg RSA -keysize 2048 -validity 10000 -noprompt
-    if ($LASTEXITCODE -ne 0) { throw 'keytool failed' }
-}
+$clearPassword = $false
+try {
+    if (-not $env:APK_KEYSTORE_PASSWORD) {
+        $protected = Join-Path $keyDir 'password.dpapi'
+        if ($env:APK_KEYSTORE_PATH -or -not (Test-Path -LiteralPath $protected) -or -not (Test-Path -LiteralPath $keystore)) {
+            throw 'Set APK_KEYSTORE_PASSWORD before creating or signing an APK.'
+        }
+        Add-Type -AssemblyName System.Security
+        $bytes = [Security.Cryptography.ProtectedData]::Unprotect(
+            [IO.File]::ReadAllBytes($protected), $null, [Security.Cryptography.DataProtectionScope]::CurrentUser)
+        $clearPassword = $true
+        try { $env:APK_KEYSTORE_PASSWORD = [Text.Encoding]::UTF8.GetString($bytes) }
+        finally { [Array]::Clear($bytes, 0, $bytes.Length) }
+    }
+    if (-not (Test-Path -LiteralPath $keystore)) {
+        New-Item -ItemType Directory -Force -Path (Split-Path $keystore) | Out-Null
+        & $keytool -genkeypair `
+            -keystore $keystore `
+            -storepass:env APK_KEYSTORE_PASSWORD `
+            -alias $keyAlias `
+            -keypass:env APK_KEYSTORE_PASSWORD `
+            -dname 'CN=CourseFlow, O=Ethereal Nymph, C=CN' `
+            -keyalg RSA -keysize 3072 -validity 12000 -noprompt
+        if ($LASTEXITCODE -ne 0) { throw 'keytool failed' }
+    }
 
-$output = Join-Path $distRoot "CourseFlow-$VersionName$OutputSuffix.apk"
-& $java -jar $apksignerJar sign `
-    --ks $keystore `
-    --ks-pass "pass:$keystorePassword" `
-    --key-pass "pass:$keystorePassword" `
-    --ks-key-alias $keyAlias `
-    --v1-signing-enabled false `
-    --v2-signing-enabled true `
-    --v3-signing-enabled true `
-    --out $output `
-    $aligned
-if ($LASTEXITCODE -ne 0) { throw 'apksigner failed' }
+    $output = Join-Path $distRoot "CourseFlow-Next-$VersionName$OutputSuffix.apk"
+    & $java -jar $apksignerJar sign `
+        --ks $keystore `
+        --ks-pass env:APK_KEYSTORE_PASSWORD `
+        --key-pass env:APK_KEYSTORE_PASSWORD `
+        --ks-key-alias $keyAlias `
+        --v1-signing-enabled false `
+        --v2-signing-enabled true `
+        --v3-signing-enabled true `
+        --out $output `
+        $aligned
+    if ($LASTEXITCODE -ne 0) { throw 'apksigner failed' }
+
+} finally {
+    if ($clearPassword) { Remove-Item Env:APK_KEYSTORE_PASSWORD -ErrorAction SilentlyContinue }
+}
 
 & $java -jar $apksignerJar verify --verbose $output
 if ($LASTEXITCODE -ne 0) { throw 'APK verification failed' }

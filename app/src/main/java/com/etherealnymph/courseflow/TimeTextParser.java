@@ -121,6 +121,6 @@ public final class TimeTextParser {
     private static long toMillis(LocalDate date, int hour, int minute) {
         if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return 0;
         return LocalDateTime.of(date, LocalTime.of(hour, minute))
-                .atZone(Dates.ZONE).toInstant().toEpochMilli();
+                .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
     }
 }

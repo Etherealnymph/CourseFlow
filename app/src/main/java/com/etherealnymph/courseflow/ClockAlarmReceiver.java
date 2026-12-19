@@ -26,7 +26,7 @@ public class ClockAlarmReceiver extends BroadcastReceiver {
             AlarmRingService.stop(context);
             return;
         }
-        if (ClockAlarmScheduler.ACTION_TRIGGER.equals(intent.getAction())) {
+        if (alarm.enabled && ClockAlarmScheduler.ACTION_TRIGGER.equals(intent.getAction())) {
             int index = intent.getIntExtra(ClockAlarmScheduler.EXTRA_REPEAT_INDEX, 0);
             ClockAlarmScheduler.show(context, alarm);
             if (index + 1 < Math.max(1, alarm.repeatCount)) {

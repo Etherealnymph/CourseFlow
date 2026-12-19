@@ -13,8 +13,7 @@ public class BootReceiver extends BroadcastReceiver {
                 || Intent.ACTION_TIME_CHANGED.equals(action)
                 || Intent.ACTION_TIMEZONE_CHANGED.equals(action)
                 || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
-            AlarmScheduler.rescheduleAll(context);
-            ClockAlarmScheduler.scheduleAll(context);
+            ((App) context.getApplicationContext()).restoreReminders();
         }
     }
 }

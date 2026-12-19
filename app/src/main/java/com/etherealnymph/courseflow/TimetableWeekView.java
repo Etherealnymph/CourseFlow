@@ -35,6 +35,7 @@ public class TimetableWeekView extends View {
     private int headerHeight;
     private int gutter;
     private float columnWidth;
+    private int layoutWidth = -1;
     private float downX;
     private float downY;
     private boolean moved;
@@ -49,14 +50,18 @@ public class TimetableWeekView extends View {
         LocalDate date;
         int startRow;
         int span;
+        int column;
+        int stack;
+        int stackSize;
+        StaticLayout title, location, teacher;
     }
 
     public TimetableWeekView(Context context, Palette p) {
         super(context);
         this.p = p;
-        rowHeight = Ui.dp(context, 50);
+        rowHeight = Ui.dp(context, 54);
         headerHeight = Ui.dp(context, 62);
-        gutter = Ui.dp(context, 40);
+        gutter = Ui.dp(context, 44);
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         setClickable(true);
         setFocusable(true);
@@ -69,8 +74,9 @@ public class TimetableWeekView extends View {
         this.weekNumber = weekNumber;
         this.listener = listener;
         selectedDay = 0;
+        LocalDate today = Dates.today();
         for (int d = 0; d < 7; d++) {
-            if (weekMonday.plusDays(d).equals(Dates.today())) selectedDay = d + 1;
+            if (weekMonday.plusDays(d).equals(today)) selectedDay = d + 1;
         }
         selectedSlot = -1;
         rebuild();
@@ -102,10 +108,25 @@ public class TimetableWeekView extends View {
                     hit.date = date;
                     hit.startRow = start;
                     hit.span = Math.min(end - start + 1, slotCount() - start);
+                    hit.column = day - 1;
                     hits.add(hit);
                 }
             }
         }
+        hits.sort(java.util.Comparator.comparingInt((Hit h) -> h.column)
+                .thenComparingInt(h -> h.startRow));
+        for (int first = 0; first < hits.size();) {
+            Hit h = hits.get(first);
+            int end = first + 1;
+            while (end < hits.size() && hits.get(end).column == h.column
+                    && hits.get(end).startRow == h.startRow) end++;
+            for (int i = first; i < end; i++) {
+                hits.get(i).stack = i - first;
+                hits.get(i).stackSize = end - first;
+            }
+            first = end;
+        }
+        layoutWidth = -1;
         setContentDescription("第 " + Math.max(weekNumber, 1) + " 周课表，共 " + hits.size() + " 节课");
     }
 
@@ -114,6 +135,10 @@ public class TimetableWeekView extends View {
         int width = MeasureSpec.getSize(widthMeasureSpec);
         if (width == 0) width = getResources().getDisplayMetrics().widthPixels;
         columnWidth = (width - gutter) / 7f;
+        if (layoutWidth != width) {
+            layoutWidth = width;
+            layoutCourses();
+        }
         int count = slotCount();
         int height = headerHeight + count * rowHeight + Ui.dp(getContext(), 12);
         setMeasuredDimension(width, height);
@@ -205,7 +230,7 @@ public class TimetableWeekView extends View {
                 canvas.drawText(String.valueOf(i + 1), gutter / 2f,
                         top + Ui.dp(getContext(), 14), textPaint);
                 textPaint.setTypeface(Ui.REGULAR);
-                textPaint.setTextSize(Ui.dp(getContext(), 6.5f));
+                textPaint.setTextSize(Ui.dp(getContext(), 9f));
                 textPaint.setColor(active ? p.accent : p.faint);
                 String start = slot.segments.isEmpty() ? "" : slot.segments.get(0).start;
                 String end = slot.segments.isEmpty() ? "" : slot.segments.get(slot.segments.size() - 1).end;
@@ -218,32 +243,8 @@ public class TimetableWeekView extends View {
         canvas.drawRect(gutter, gridTop, gutter + Math.max(1, Ui.dp(getContext(), 0.7f)),
                 gridTop + count * rowHeight, paint);
 
-        for (int day = 1; day <= 7; day++) {
-            LocalDate date = weekMonday.plusDays(day - 1L);
-            for (int i = 0; i < count; i++) {
-                List<Hit> cell = new ArrayList<>();
-                for (Hit h : hits) {
-                    if (h.startRow == i && h.date.equals(date)) cell.add(h);
-                }
-                if (cell.isEmpty()) continue;
-                float left = gutter + (day - 1) * columnWidth + Ui.dp(getContext(), 2);
-                float right = gutter + day * columnWidth - Ui.dp(getContext(), 2);
-                for (int n = 0; n < cell.size(); n++) {
-                    Hit h = cell.get(n);
-                    float top = gridTop + i * rowHeight + Ui.dp(getContext(), 2);
-                    float bottom = gridTop + (i + h.span) * rowHeight - Ui.dp(getContext(), 2);
-                    if (cell.size() > 1) {
-                        float part = (right - left) / cell.size();
-                        float l = left + n * part + (n == 0 ? 0 : Ui.dp(getContext(), 1));
-                        float r = left + (n + 1) * part - (n == cell.size() - 1 ? 0 : Ui.dp(getContext(), 1));
-                        h.rect.set(l, top, r, bottom);
-                        drawCourse(canvas, h, l, top, r, bottom, cell.size());
-                    } else {
-                        h.rect.set(left, top, right, bottom);
-                        drawCourse(canvas, h, left, top, right, bottom, 1);
-                    }
-                }
-            }
+        for (Hit h : hits) {
+            if (!h.rect.isEmpty()) drawCourse(canvas, h);
         }
 
         if (hits.isEmpty()) {
@@ -256,39 +257,40 @@ public class TimetableWeekView extends View {
         }
     }
 
-    private void drawCourse(Canvas canvas, Hit h, float left, float top, float right, float bottom,
-                            int stackCount) {
+    private StaticLayout label(String value, int width, float size, int color, boolean title) {
+        if (value == null || value.isEmpty()) return null;
+        TextPaint style = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        style.setTypeface(title ? Ui.MEDIUM : Ui.REGULAR);
+        style.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,
+                size, getResources().getDisplayMetrics()));
+        style.setColor(color);
+        return StaticLayout.Builder.obtain(value, 0, value.length(), style, width)
+                .setMaxLines(title ? 2 : 1).setIncludePad(false)
+                .setEllipsize(TextUtils.TruncateAt.END).build();
+    }
+
+    // Geometry, hit targets and text share one measurement pass. Tapping a
+    // cell changes only the highlights, not the line breaks.
+    private void layoutCourses() {
+        int gap = Ui.dp(getContext(), 2);
+        int pad = Ui.dp(getContext(), 3);
+        for (Hit h : hits) {
+            float part = (columnWidth - gap) / h.stackSize;
+            float left = gutter + h.column * columnWidth + gap + h.stack * part;
+            float right = left + part - gap;
+            h.rect.set(left, headerHeight + h.startRow * rowHeight + gap,
+                    right, headerHeight + (h.startRow + h.span) * rowHeight - gap);
+            int width = Math.max(1, (int) (right - left) - pad * 2);
+            h.title = label(h.course.name, width, h.stackSize > 1 ? 9 : 10, p.ink, true);
+            h.location = label(Store.effectiveLocation(h.course, h.session), width, 8.5f, p.sub, false);
+            h.teacher = label(Store.teacherLine(h.course, h.session), width, 8.5f, p.ink, false);
+        }
+    }
+
+    private void drawCourse(Canvas canvas, Hit h) {
         int color = h.course.color;
         int pad = Ui.dp(getContext(), 3);
-        int textWidth = Math.max(Ui.dp(getContext(), 16), (int) (right - left - pad * 2));
-        textPaint.setTextAlign(Paint.Align.LEFT);
-        textPaint.setTypeface(Ui.MEDIUM);
-        textPaint.setTextSize(Ui.dp(getContext(), stackCount > 1 ? 7.6f : 8.2f));
-        textPaint.setColor(p.ink);
-
-        String location = Store.effectiveLocation(h.course, h.session);
-        String teachers = Store.teacherLine(h.course, h.session);
-        StaticLayout name = StaticLayout.Builder.obtain(h.course.name, 0, h.course.name.length(),
-                        textPaint, textWidth)
-                .setMaxLines(2)
-                .setEllipsize(TextUtils.TruncateAt.END)
-                .setLineSpacing(0, 1f)
-                .build();
-        textPaint.setTypeface(Ui.REGULAR);
-        textPaint.setTextSize(Ui.dp(getContext(), 7.2f));
-        StaticLayout loc = location.isEmpty() ? null
-                : StaticLayout.Builder.obtain(location, 0, location.length(), textPaint, textWidth)
-                .setMaxLines(1)
-                .setEllipsize(TextUtils.TruncateAt.END)
-                .setLineSpacing(0, 1f)
-                .build();
-        StaticLayout teacher = teachers.isEmpty() ? null
-                : StaticLayout.Builder.obtain(teachers, 0, teachers.length(), textPaint, textWidth)
-                .setMaxLines(1)
-                .setEllipsize(TextUtils.TruncateAt.END)
-                .setLineSpacing(0, 1f)
-                .build();
-
+        float left = h.rect.left, top = h.rect.top, right = h.rect.right, bottom = h.rect.bottom;
         rect.set(left, top, right, bottom);
         paint.setColor(Palette.blend(color, p.surface, p.dark ? 0.30f : 0.16f));
         canvas.drawRoundRect(rect, Ui.dp(getContext(), 7), Ui.dp(getContext(), 7), paint);
@@ -303,41 +305,24 @@ public class TimetableWeekView extends View {
         paint.setColor(color);
         canvas.drawRoundRect(rect, Ui.dp(getContext(), 2), Ui.dp(getContext(), 2), paint);
 
-        textPaint.setTypeface(Ui.MEDIUM);
-        textPaint.setTextSize(Ui.dp(getContext(), stackCount > 1 ? 8.8f : 9.8f));
-        textPaint.setColor(p.ink);
-        float y = top + pad;
         canvas.save();
-        canvas.translate(left + pad, y);
-        name.draw(canvas);
+        canvas.clipRect(h.rect);
+        canvas.translate(left + pad, top + pad);
+        float remaining = h.rect.height() - pad * 2;
+        if (h.title != null) {
+            h.title.draw(canvas);
+            int step = h.title.getHeight() + pad;
+            canvas.translate(0, step);
+            remaining -= step;
+        }
+        if (h.location != null && h.location.getHeight() <= remaining) {
+            h.location.draw(canvas);
+            int step = h.location.getHeight() + pad;
+            canvas.translate(0, step);
+            remaining -= step;
+        }
+        if (h.teacher != null && h.teacher.getHeight() <= remaining) h.teacher.draw(canvas);
         canvas.restore();
-        y += name.getHeight() + Ui.dp(getContext(), 3);
-
-        if (loc != null || teacher != null) {
-            paint.setColor(Palette.alpha(p.ink, 28));
-            canvas.drawRect(left + pad, y, right - pad, y + Math.max(1, Ui.dp(getContext(), 0.6f)), paint);
-            y += Ui.dp(getContext(), 4);
-        }
-
-        if (loc != null) {
-            textPaint.setTypeface(Ui.REGULAR);
-            textPaint.setTextSize(Ui.dp(getContext(), 8.4f));
-            textPaint.setColor(p.sub);
-            canvas.save();
-            canvas.translate(left + pad, y);
-            loc.draw(canvas);
-            canvas.restore();
-            y += loc.getHeight() + Ui.dp(getContext(), 2);
-        }
-        if (teacher != null && bottom - y > Ui.dp(getContext(), 8)) {
-            textPaint.setTypeface(Ui.REGULAR);
-            textPaint.setTextSize(Ui.dp(getContext(), 8.4f));
-            textPaint.setColor(p.ink);
-            canvas.save();
-            canvas.translate(left + pad, y);
-            teacher.draw(canvas);
-            canvas.restore();
-        }
     }
 
     @Override

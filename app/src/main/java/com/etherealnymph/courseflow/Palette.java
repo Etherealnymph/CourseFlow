@@ -39,17 +39,17 @@ public final class Palette {
     public Palette(boolean dark) {
         this.dark = dark;
         if (dark) {
-            bg = 0xFF0C1211;
-            bgAlt = 0xFF101917;
-            surface = 0xFF16201D;
-            surfaceAlt = 0xFF1B2723;
-            ink = 0xFFEAF1ED;
-            sub = 0xFFA4B2AB;
-            faint = 0xFF70807A;
-            line = 0xFF29352F;
-            primary = 0xFF6AD6B9;
-            primarySoft = 0xFF1D3B34;
-            onPrimary = 0xFF08201A;
+            bg = 0xFF101522;
+            bgAlt = 0xFF151C2D;
+            surface = 0xFF1C2537;
+            surfaceAlt = 0xFF253047;
+            ink = 0xFFF1F4FF;
+            sub = 0xFFBDCAE0;
+            faint = 0xFF99AAC7;
+            line = 0xFF364663;
+            primary = 0xFF92CFFF;
+            primarySoft = 0xFF203E63;
+            onPrimary = 0xFF071F36;
             accent = 0xFFFF8B66;
             accentSoft = 0xFF3A241E;
             gold = 0xFFE7B567;
@@ -57,16 +57,16 @@ public final class Palette {
             purple = 0xFFB5A4E4;
             danger = 0xFFFF8C8C;
         } else {
-            bg = 0xFFF4F1EA;
-            bgAlt = 0xFFEAE5DA;
+            bg = 0xFFF3F6FC;
+            bgAlt = 0xFFE9EEFA;
             surface = 0xFFFFFFFF;
-            surfaceAlt = 0xFFF8F5EE;
-            ink = 0xFF17201D;
-            sub = 0xFF5F6D66;
-            faint = 0xFF98A29D;
-            line = 0xFFE3DDD1;
-            primary = 0xFF0F7A64;
-            primarySoft = 0xFFDDEFE9;
+            surfaceAlt = 0xFFF3F6FC;
+            ink = 0xFF14233C;
+            sub = 0xFF475A78;
+            faint = 0xFF627390;
+            line = 0xFFD6E0F0;
+            primary = 0xFF315FAE;
+            primarySoft = 0xFFE2EEFF;
             onPrimary = 0xFFFFFFFF;
             accent = 0xFFE1582E;
             accentSoft = 0xFFFBE5DC;
@@ -78,8 +78,7 @@ public final class Palette {
     }
 
     public int tinted(int color, float alpha) {
-        int bgColor = dark ? surface : surface;
-        return blend(color, bgColor, alpha);
+        return blend(color, surface, alpha);
     }
 
     public int soft(int color) {
