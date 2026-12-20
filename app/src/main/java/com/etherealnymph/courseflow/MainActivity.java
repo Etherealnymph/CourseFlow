@@ -129,7 +129,7 @@ public class MainActivity extends Activity {
 
     private void showWelcome() {
         if (isFinishing() || isDestroyed()) return;
-        Sheet sheet = new Sheet(this, p, "欢迎来到时屿", "提前安排一周的学习和生活");
+        Sheet sheet = new Sheet(this, p, "欢迎来到 CourseFlow", "提前安排一周的学习和生活");
         LinearLayout hero = Ui.row(this);
         hero.setGravity(Gravity.CENTER);
         hero.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 18));

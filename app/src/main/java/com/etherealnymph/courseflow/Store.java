@@ -479,7 +479,7 @@ public final class Store {
         long now = System.currentTimeMillis();
         Note n1 = new Note();
         n1.id = newId("note");
-        n1.title = "欢迎使用时屿课程表";
+        n1.title = "欢迎使用 CourseFlow 课程表";
         n1.body = "# 一周的安排，从这里开始\n\n"
                 + "这是一份**示例笔记**。你可以直接修改、删除，或者新建自己的笔记。\n\n"
                 + "> 选中文字后，点工具栏就能加粗、高亮、改颜色。\n\n"

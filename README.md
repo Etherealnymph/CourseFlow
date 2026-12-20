@@ -1,12 +1,12 @@
-# 时屿 Next · CourseFlow
+# CourseFlow
 
-[下载 1.3.0 APK](https://etherealnymph.github.io/web-projects/portal/downloads.html#android)　·　Android 10 及以上　·　`com.etherealnymph.courseflow.next`
+[下载 1.3.1 APK](release/CourseFlow-1.3.1.apk)　·　Android 10 及以上　·　`com.etherealnymph.courseflow.next`
 
 课表、日程、笔记、待办、录音和闹钟都保存在手机上。无需账号，应用不申请网络权限。
 
 CourseFlow is a local Android planner with timetables, notes, tasks, recordings and alarms. The public build starts with optional sample content.
 
-Next 使用独立的应用 ID 和签名，可与旧版共同安装。数据和授权彼此独立。下载中心提供安装包及 SHA-256 校验值。
+沿用上一版的应用 ID 和签名，可覆盖升级。无 .next 后缀的早期版本仍为独立应用，数据和授权彼此独立。
 
 <p>
   <img src="preview/day.webp" width="260" alt="日间界面">
@@ -18,13 +18,13 @@ Next 使用独立的应用 ID 和签名，可与旧版共同安装。数据和�
 ## 开始使用
 
 - **首次启动**　选择「看看示例」或「从空白开始」。示例课表从本周一开始，示例闹钟和待办提醒默认关闭。
-- **从旧版迁移**　在旧版分别导出课表及笔记与待办 JSON，在 Next 的设置里导入。确认内容无误后再处理旧版。附件和录音文件需单独保留，原来的文件访问授权可能需要重新授予。
+- **从旧版迁移**　在旧版分别导出课表及笔记与待办 JSON，在 CourseFlow 的设置里导入。确认内容无误后再处理旧版。附件和录音文件需单独保留，原来的文件访问授权可能需要重新授予。
 - **课表和日程**　点击周次选择日期，点击星期或节次高亮一列或一行。支持跨节次、多周段、单双周、冲突分栏和分次指定教师与地点。轻触课程可查看详情。
 - **笔记和待办**　支持富文本、图片、录音和私密笔记。私密空间密码无法找回。待办可设置开始、提前和截止提醒，已完成项目排在末尾。
 - **闹钟**　支持工作日、非工作日、额外日期与星期组合。节假日和调休可手动修订。需要提醒时，请检查通知与精确闹钟权限。
 - **外观**　在「设置」中调整主题，进入「显示设置」调整字号和窗口宽度。
 
-## 1.3.0 的变化
+## 1.3.1 的变化
 
 周日程按本地日期索引待办，保存数据或切换时区后重建索引。课表预先计算每列的课程布局和可显示文字。已保存的数据不再在每次启动时重写，内部文件使用紧凑 JSON，导出文件保持可读。普通前台切换不再重复登记闹钟。
 
@@ -34,7 +34,7 @@ Next 使用独立的应用 ID 和签名，可与旧版共同安装。数据和�
 
 ## 在 Windows 构建
 
-需要 JDK 17、Android SDK Platform 34 和 Build-Tools 34.0.0。可在 Android Studio 打开项目，或使用 PowerShell 脚本。脚本使用 AAPT2、javac、R8、zipalign 和 apksigner，输出 `dist/CourseFlow-Next-1.3.0.apk`。
+需要 JDK 17、Android SDK Platform 34 和 Build-Tools 34.0.0。可在 Android Studio 打开项目，或使用 PowerShell 脚本。脚本使用 AAPT2、javac、R8、zipalign 和 apksigner，输出 `dist/CourseFlow-1.3.1.apk`。
 
 ```powershell
 .\build-apk.ps1 -JdkPath $env:JAVA_HOME -SdkPath $env:ANDROID_HOME
@@ -42,7 +42,7 @@ Next 使用独立的应用 ID 和签名，可与旧版共同安装。数据和�
 
 签名密钥别名为 `courseflow`。可使用 `APK_KEYSTORE_PATH` 指定密钥库，口令从 `APK_KEYSTORE_PASSWORD` 读取。默认路径是 `%LOCALAPPDATA%\Guanlan\AndroidSigning\CourseFlow\next.p12`。脚本也能读取同目录中由当前 Windows 用户通过 DPAPI 保护的 `password.dpapi`。请在仓库外保管签名文件，后续更新须沿用同一私钥。
 
-默认脚本和 Gradle 使用示例数据构建。若需要仓库原有的学期预置数据，可在 PowerShell 本地运行 `.\build-apk.ps1 -Demo:$false -OutputSuffix '-personal'`。两种构建共享 Next 应用 ID，使用各自的数据文件。公开发布请使用默认配置。
+默认脚本和 Gradle 使用示例数据构建。若需要仓库原有的学期预置数据，可在 PowerShell 本地运行 `.\build-apk.ps1 -Demo:$false -OutputSuffix '-personal'`。两种构建共享应用 ID，使用各自的数据文件。公开发布请使用默认配置。
 
 ## 测试
 
@@ -193,3 +193,6 @@ Next 使用独立的应用 ID 和签名，可与旧版共同安装。数据和�
 ```
 
 未列出的日期：周一至周五为工作日，周六周日为休息日。`workday` 会覆盖周末，`holiday` 会覆盖工作日。
+
+
+作者 [Etherealnymph](https://etherealnymph.github.io/web-projects/index.html)。在显示设置中轻点作者按钮即可打开主页。

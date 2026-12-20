@@ -14,11 +14,11 @@
 param(
     [string]$JdkPath = '',
     [string]$SdkPath = '',
-    [int]$VersionCode = 6,
-    [string]$VersionName = '1.3.0',
+    [int]$VersionCode = 7,
+    [string]$VersionName = '1.3.1',
     [switch]$Demo = $true,
     [string]$OutputSuffix = '',
-    [string]$AppLabel = '时屿 Next'
+    [string]$AppLabel = 'CourseFlow'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -26,11 +26,11 @@ Set-StrictMode -Version Latest
 
 if ([string]::IsNullOrWhiteSpace($JdkPath)) {
     $localJdk = Join-Path $PSScriptRoot '..\_tools\jdk'
-    $JdkPath = if (Test-Path $localJdk) { $localJdk } else { 'C:\Program Files\Android\Android Studio\jbr' }
+    $JdkPath = if ($env:JAVA_HOME) { $env:JAVA_HOME } elseif (Test-Path $localJdk) { $localJdk } else { Join-Path $env:ProgramFiles 'Android\Android Studio\jbr' }
 }
 if ([string]::IsNullOrWhiteSpace($SdkPath)) {
     $localSdk = Join-Path $PSScriptRoot '..\_tools\sdk'
-    $SdkPath = if (Test-Path $localSdk) { $localSdk } else { Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
+    $SdkPath = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } elseif ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT } elseif (Test-Path $localSdk) { $localSdk } else { Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
 }
 
 $projectRoot = $PSScriptRoot
@@ -186,7 +186,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'keytool failed' }
     }
 
-    $output = Join-Path $distRoot "CourseFlow-Next-$VersionName$OutputSuffix.apk"
+    $output = Join-Path $distRoot "CourseFlow-$VersionName$OutputSuffix.apk"
     & $java -jar $apksignerJar sign `
         --ks $keystore `
         --ks-pass env:APK_KEYSTORE_PASSWORD `

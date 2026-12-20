@@ -226,7 +226,7 @@ public final class AlarmScheduler {
     public static void showTest(Context context) {
         Store.Todo t = new Store.Todo();
         t.id = "test";
-        t.title = "时屿 · 提醒测试";
+        t.title = "CourseFlow · 提醒测试";
         t.note = "通知工作正常。你的待办会在设定时间出现在这里。";
         t.dueAt = System.currentTimeMillis();
         showNotification(context, t);
