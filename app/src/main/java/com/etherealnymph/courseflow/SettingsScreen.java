@@ -284,8 +284,12 @@ public class SettingsScreen implements MainActivity.Screen {
         addRow(group, R.drawable.ic_info, "版本",
                 "CourseFlow " + DisplayOptions.version(a), "Android 14", false, () -> showAbout());
         addDivider(group);
+        addRow(group, R.drawable.ic_settings, "检查更新",
+                "下载新版或选择本地 APK，保留本机数据", null, false,
+                () -> io.github.etherealnymph.updates.AppUpdateActivity.open(a));
+        addDivider(group);
         addRow(group, R.drawable.ic_shield, "数据与隐私",
-                "所有数据保存在本机，无网络权限", null, false, this::showPrivacy);
+                "数据保存在本机，手动更新时联网", null, false, this::showPrivacy);
         addDivider(group);
         addRow(group, R.drawable.ic_trash, "清空全部数据",
                 "课程、笔记、待办与私密空间都会被删除", null, true, this::confirmReset);
@@ -424,7 +428,7 @@ public class SettingsScreen implements MainActivity.Screen {
         Sheet sheet = new Sheet(a, p, "数据与隐私", "没有服务器，也没有账号");
         TextView body = Ui.text(a,
                 "· 课程表、笔记、待办、设置保存在应用私有目录中。\n\n"
-                        + "· 应用不申请网络权限，不会上传任何内容。\n\n"
+                        + "· 点「检查更新」时读取发布清单，经确认下载并校验同签名 APK。更新不会上传课表、笔记或其他应用数据。\n\n"
                         + "· 私密笔记的标题和正文使用 AES-256-GCM 加密，密钥由密码经 PBKDF2-HMAC-SHA256 派生，仅存在于解锁后的内存中。\n\n"
                         + "· 导出文件由你选择保存位置。加密私密笔记的导出只包含密文，密码不会写入文件。\n\n"
                         + "· 卸载应用会删除本地数据，请先导出备份。",

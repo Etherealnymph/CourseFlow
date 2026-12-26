@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application
         android:name=".App"
         android:allowBackup="false"
@@ -21,6 +23,10 @@
         android:roundIcon="@drawable/app_mark"
         android:supportsRtl="true"
         android:theme="@style/Theme.CourseFlow">
+        <activity android:name="io.github.etherealnymph.updates.AppUpdateActivity" android:exported="false"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
+        <receiver android:name="io.github.etherealnymph.updates.AppUpdateActivity$Result" android:exported="false" />
 
         <activity
             android:name=".MainActivity"

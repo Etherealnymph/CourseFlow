@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "app": "CourseFlow",
+  "published": "2026-12-26",
+  "notes": "新增手动更新。可下载新版或选择本地 APK，校验后由系统确认安装，保留现有数据。",
+  "notesEn": "Check for updates or choose a local APK. Verify and confirm the upgrade in Android without uninstalling.",
+  "android": {
+    "package": "com.etherealnymph.courseflow.next",
+    "versionCode": 9,
+    "versionName": "1.3.3",
+    "certificateSHA256": "db843559bc5a4b036e7c6f4680452d70f6bf04b940d60692df636f61f20215d1",
+    "size": 203787,
+    "sha256": "2d5b5647c05a8df82faf46f485866fea77a57449bb9ebd4f7a5872c1127423b9",
+    "file": "CourseFlow-1.3.3.apk"
+  }
+}
