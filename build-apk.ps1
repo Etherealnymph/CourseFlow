@@ -14,8 +14,8 @@
 param(
     [string]$JdkPath = '',
     [string]$SdkPath = '',
-    [int]$VersionCode = 7,
-    [string]$VersionName = '1.3.1',
+    [int]$VersionCode = 8,
+    [string]$VersionName = '1.3.2',
     [switch]$Demo = $true,
     [string]$OutputSuffix = '',
     [string]$AppLabel = 'CourseFlow'

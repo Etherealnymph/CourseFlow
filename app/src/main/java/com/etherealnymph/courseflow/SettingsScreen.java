@@ -65,7 +65,7 @@ public class SettingsScreen implements MainActivity.Screen {
         TextView companion = buildCompanion();
         companion.setPadding(0, Ui.dp(a, 24), 0, 0);
         body.addView(companion);
-        TextView footer = Ui.caption(a, "CourseFlow · 1.3.1", p);
+        TextView footer = Ui.caption(a, "CourseFlow · " + DisplayOptions.version(a), p);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, Ui.dp(a, 5), 0, 0);
         body.addView(footer);
@@ -282,7 +282,7 @@ public class SettingsScreen implements MainActivity.Screen {
     private View aboutGroup() {
         LinearLayout group = group();
         addRow(group, R.drawable.ic_info, "版本",
-                "CourseFlow 1.3.1", "Android 14", false, () -> showAbout());
+                "CourseFlow " + DisplayOptions.version(a), "Android 14", false, () -> showAbout());
         addDivider(group);
         addRow(group, R.drawable.ic_shield, "数据与隐私",
                 "所有数据保存在本机，无网络权限", null, false, this::showPrivacy);
@@ -386,7 +386,7 @@ public class SettingsScreen implements MainActivity.Screen {
     }
 
     private void showAbout() {
-        Sheet sheet = new Sheet(a, p, "关于 CourseFlow", "CourseFlow · v1.3.1");
+        Sheet sheet = new Sheet(a, p, "关于 CourseFlow", "CourseFlow · v" + DisplayOptions.version(a));
         LinearLayout art = new LinearLayout(a);
         art.setOrientation(LinearLayout.HORIZONTAL);
         art.setGravity(Gravity.CENTER);
@@ -401,12 +401,19 @@ public class SettingsScreen implements MainActivity.Screen {
         intro.setGravity(Gravity.CENTER);
         intro.setLineSpacing(Ui.dp(a, 4), 1f);
         sheet.add(intro);
+        TextView release = DisplayOptions.releaseInfo(a);
+        release.setGravity(Gravity.CENTER);
+        release.setTextColor(p.sub);
+        sheet.add(release);
         sheet.add(DisplayOptions.authorButton(a, a));
         sheet.label("能力");
         sheet.add(Ui.text(a, "· 周课表 / 日课程任务 / 周课程任务\n· 多教师、分段时间、学期第一周\n· 跟随系统、日间和夜间主题\n· 笔记与待办搜索、时间提醒\n· AES-256-GCM 私密笔记\n· 课程表与笔记待办 JSON 导入导出",
                 12.5f, p.ink, false));
-        sheet.label("版本");
-        sheet.add(Ui.text(a, "1.3.1  ·  versionCode 7  ·  targetSdk 34 (Android 14)", 12, p.faint, false));
+        try {
+            android.content.pm.PackageInfo pkg = a.getPackageManager().getPackageInfo(a.getPackageName(), 0);
+            sheet.add(Ui.text(a, "versionCode " + pkg.getLongVersionCode()
+                    + "  ·  targetSdk " + a.getApplicationInfo().targetSdkVersion, 12, p.sub, false));
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {}
         TextView close = Ui.primaryButton(a, "关闭", p);
         close.setOnClickListener(v -> sheet.dismiss());
         sheet.footer().addView(close);

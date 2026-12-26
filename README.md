@@ -1,6 +1,6 @@
 # CourseFlow
 
-[下载 1.3.1 APK](release/CourseFlow-1.3.1.apk)　·　Android 10 及以上　·　`com.etherealnymph.courseflow.next`
+[下载 1.3.2 APK](release/CourseFlow-1.3.2.apk)　·　Android 10 及以上　·　`com.etherealnymph.courseflow.next`
 
 课表、日程、笔记、待办、录音和闹钟都保存在手机上。无需账号，应用不申请网络权限。
 
@@ -23,6 +23,10 @@ CourseFlow is a local Android planner with timetables, notes, tasks, recordings 
 - **笔记和待办**　支持富文本、图片、录音和私密笔记。私密空间密码无法找回。待办可设置开始、提前和截止提醒，已完成项目排在末尾。
 - **闹钟**　支持工作日、非工作日、额外日期与星期组合。节假日和调休可手动修订。需要提醒时，请检查通知与精确闹钟权限。
 - **外观**　在「设置」中调整主题，进入「显示设置」调整字号和窗口宽度。
+
+## 1.3.2 的变化（2026-12-26）
+
+显示设置和关于页列出安装包版本号、该版更新日期和作者主页入口。版本信息来自已安装的应用，日期来自 `res/values/release.xml` 中的发布记录。自定义版本与记录不符时，日期显示为待确认。
 
 ## 1.3.1 的变化
 
